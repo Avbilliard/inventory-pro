@@ -1,0 +1,1002 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Inventory Pro</title>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --primary: #1d4ed8;
+      --primary-dark: #1e3a8a;
+      --success: #15803d;
+      --danger: #b91c1c;
+      --warning: #b45309;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --radius: 12px;
+    }
+
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 48px; }
+
+    header {
+      background: var(--primary);
+      color: #fff;
+      padding: 14px 16px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+    }
+
+    .header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .brand { font-size: 1.15rem; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .badge-status {
+      font-size: 0.78rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.18);
+      font-weight: 600;
+    }
+
+    .header-actions { display: flex; gap: 8px; align-items: center; }
+
+    button, select, input, textarea {
+      font-size: 0.95rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      padding: 8px 12px;
+    }
+
+    button {
+      cursor: pointer;
+      font-weight: 600;
+      border: none;
+      transition: opacity 0.15s, transform 0.05s;
+    }
+    button:active { transform: scale(0.98); }
+    button:hover { opacity: 0.92; }
+
+    .btn-light { background: #fff; color: var(--text); border: 1px solid var(--border); }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-warning { background: var(--warning); color: #fff; }
+    .btn-owner { background: #0f172a; color: #fff; border: 1px solid rgba(255,255,255,0.25); }
+    .btn-sm { padding: 5px 10px; font-size: 0.82rem; }
+
+    .container { max-width: 980px; margin: 16px auto; padding: 0 12px; }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    }
+
+    .card h2, .card h3 { margin: 0 0 12px; font-size: 1.05rem; }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+
+    label { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
+    input, select, textarea { width: 100%; background: #fff; color: var(--text); }
+
+    .row-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+
+    .item-card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 10px;
+      background: #fafbfc;
+    }
+
+    .item-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .item-title { font-weight: 700; font-size: 1rem; }
+    .item-meta { font-size: 0.82rem; color: var(--muted); margin-top: 2px; }
+    .stock-pill {
+      background: #dbeafe;
+      color: var(--primary-dark);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 0.88rem;
+    }
+
+    .trx-controls {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-top: 10px;
+    }
+
+    .trx-controls input[type="number"] { width: 95px; }
+    .trx-controls input[type="text"] { flex: 1; min-width: 140px; }
+
+    .log-item {
+      border-left: 4px solid var(--primary);
+      background: #f8fafc;
+      padding: 10px 12px;
+      border-radius: 8px;
+      margin-bottom: 8px;
+      font-size: 0.88rem;
+    }
+
+    .log-item.out { border-left-color: var(--danger); }
+    .log-item.in { border-left-color: var(--success); }
+    .log-item.undo { border-left-color: var(--warning); }
+
+    .muted { color: var(--muted); font-size: 0.85rem; }
+    .hidden { display: none !important; }
+
+    #scannerBox {
+      margin-top: 10px;
+      border: 1px dashed var(--primary);
+      border-radius: 10px;
+      padding: 10px;
+      background: #eff6ff;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      z-index: 50;
+    }
+
+    .modal {
+      background: #fff;
+      border-radius: var(--radius);
+      max-width: 420px;
+      width: 100%;
+      padding: 18px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+    }
+
+    .wa-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #dcfce7;
+      color: #14532d;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      margin: 2px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-top">
+      <div class="brand">
+        <span>📦 Inventory Pro</span>
+        <span id="syncBadge" class="badge-status">📴 Offline</span>
+      </div>
+      <div class="header-actions">
+        <button id="langBtn" class="btn-light btn-sm" onclick="toggleLang()">🇮🇩 ID</button>
+        <button id="ownerBtn" class="btn-owner btn-sm" onclick="handleOwnerButton()">🔒 Owner</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="card">
+      <h2 id="t_staffSection">Identitas Petugas & Divisi</h2>
+      <div class="grid-2">
+        <div>
+          <label id="t_lblStaffName" for="staffName">Nama Petugas</label>
+          <input id="staffName" type="text" placeholder="Contoh: Budi" oninput="saveStaffSession()" />
+        </div>
+        <div>
+          <label id="t_lblDivision" for="divisionSelect">Divisi Operasional</label>
+          <select id="divisionSelect" onchange="saveStaffSession()">
+            <option value="Kasir">Kasir</option>
+            <option value="Kitchen">Kitchen</option>
+            <option value="Barista">Barista</option>
+            <option value="Maintenance">Maintenance</option>
+            <option value="Cleaning Service">Cleaning Service</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+        <h2 id="t_addItemTitle" style="margin:0;">Tambah / Daftarkan Barang</h2>
+        <button class="btn-primary btn-sm" onclick="toggleScanner()">📷 Scan Barcode</button>
+      </div>
+
+      <div id="scannerBox" class="hidden">
+        <div id="qr-reader" style="width:100%;"></div>
+        <div class="row-actions">
+          <button class="btn-danger btn-sm" onclick="stopScanner()">Tutup Kamera</button>
+        </div>
+      </div>
+
+      <div class="grid-3">
+        <div>
+          <label id="t_lblBarcode" for="itemBarcode">Barcode / SKU</label>
+          <input id="itemBarcode" type="text" placeholder="899..." />
+        </div>
+        <div>
+          <label id="t_lblItemName" for="itemName">Nama Barang</label>
+          <input id="itemName" type="text" placeholder="Contoh: Kopi Arabika / Cup" />
+        </div>
+        <div>
+          <label id="t_lblInitStock" for="itemInitStock">Stok Awal (Satuan Dasar)</label>
+          <input id="itemInitStock" type="number" min="0" step="any" value="0" />
+        </div>
+      </div>
+
+      <div class="grid-3" style="margin-top:10px;">
+        <div>
+          <label id="t_lblBaseUnit" for="itemBaseUnit">Satuan Dasar</label>
+          <input id="itemBaseUnit" type="text" placeholder="pcs / gram / ml / botol" value="pcs" />
+        </div>
+        <div>
+          <label id="t_lblBulkUnit" for="itemBulkUnit">Kemasan Besar (Opsional)</label>
+          <input id="itemBulkUnit" type="text" placeholder="doz / pack / kg / liter" />
+        </div>
+        <div>
+          <label id="t_lblBulkFactor" for="itemBulkFactor">Isi per Kemasan Besar</label>
+          <input id="itemBulkFactor" type="number" min="1" step="any" placeholder="Contoh: 24" />
+        </div>
+      </div>
+
+      <div class="row-actions">
+        <button id="t_btnSaveItem" class="btn-success" onclick="addOrUpdateItem()">+ Simpan Barang</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+        <h2 id="t_stockListTitle" style="margin:0;">Daftar Stok & Transaksi</h2>
+        <input id="searchInput" type="text" style="max-width:260px;" placeholder="Cari nama / barcode..." oninput="renderItems()" />
+      </div>
+      <div id="itemsList"></div>
+    </div>
+
+    <div class="card">
+      <h2 id="t_waTitle">Laporan WhatsApp</h2>
+      <div id="waRecipientsPreview" style="margin-bottom:10px;"></div>
+      <div class="row-actions">
+        <button id="t_btnSendWa" class="btn-success" onclick="sendWhatsAppReport()">📲 Kirim Laporan ke WhatsApp</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 id="t_logsTitle">Log Aktivitas Terbaru (Koreksi 3 Menit)</h2>
+      <div id="logsList"></div>
+    </div>
+
+    <div id="ownerPanel" class="card hidden" style="border:2px solid #0f172a;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <h2 style="margin:0;">🛡️ Panel Owner</h2>
+        <button class="btn-light btn-sm" onclick="lockOwner()">Kunci Panel</button>
+      </div>
+
+      <hr style="border:none; border-top:1px solid var(--border); margin:14px 0;" />
+
+      <h3>Kelola Penerima WhatsApp</h3>
+      <div class="grid-2">
+        <div>
+          <label for="waNameInput">Nama Penerima</label>
+          <input id="waNameInput" type="text" placeholder="Contoh: Owner / Manager" />
+        </div>
+        <div>
+          <label for="waPhoneInput">Nomor WA (format internasional, mis. 62812...)</label>
+          <input id="waPhoneInput" type="text" placeholder="6281234567890" />
+        </div>
+      </div>
+      <div class="row-actions">
+        <button class="btn-primary btn-sm" onclick="addWaRecipient()">+ Tambah Penerima WA</button>
+      </div>
+      <div id="ownerWaList" style="margin-top:10px;"></div>
+
+      <hr style="border:none; border-top:1px solid var(--border); margin:14px 0;" />
+
+      <h3>Ubah PIN Owner</h3>
+      <div class="row-actions">
+        <input id="newPinInput" type="password" maxlength="8" placeholder="PIN baru (min. 4 digit)" style="max-width:200px;" />
+        <button class="btn-warning btn-sm" onclick="changeOwnerPin()">Simpan PIN Baru</button>
+      </div>
+
+      <hr style="border:none; border-top:1px solid var(--border); margin:14px 0;" />
+
+      <h3>Backup Data & Pembersihan Log</h3>
+      <div class="row-actions">
+        <button class="btn-primary btn-sm" onclick="exportJSON()">⬇️ Backup JSON</button>
+        <button class="btn-light btn-sm" onclick="exportCSV()">⬇️ Ekspor Stok CSV</button>
+        <button class="btn-danger btn-sm" onclick="clearOldLogs()">🗑️ Hapus Log Lama</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="pinModal" class="modal-backdrop hidden">
+    <div class="modal">
+      <h3 style="margin-top:0;">🔒 Masukkan PIN Owner</h3>
+      <p class="muted" style="margin-top:0;">PIN bawaan awal: <b>1234</b></p>
+      <input id="pinInput" type="password" maxlength="8" placeholder="Masukkan PIN" onkeydown="if(event.key==='Enter') verifyPin()" />
+      <div class="row-actions" style="justify-content:flex-end; margin-top:14px;">
+        <button class="btn-light btn-sm" onclick="closePinModal()">Batal</button>
+        <button class="btn-primary btn-sm" onclick="verifyPin()">Masuk</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const firebaseConfig = {};
+
+    let dbRef = null;
+    let isOnline = false;
+
+    const STORAGE_KEY = "inventory_pro_state_v1";
+    const UNDO_WINDOW_MS = 3 * 60 * 1000;
+
+    const defaultState = {
+      lang: "id",
+      ownerPin: "1234",
+      ownerUnlocked: false,
+      staffName: "",
+      division: "Kasir",
+      items: [
+        {
+          id: "itm_sample_1",
+          barcode: "899001",
+          name: "Air Mineral Botol",
+          stock: 48,
+          baseUnit: "botol",
+          bulkUnit: "doz",
+          bulkFactor: 24
+        },
+        {
+          id: "itm_sample_2",
+          barcode: "899002",
+          name: "Biji Kopi House Blend",
+          stock: 3000,
+          baseUnit: "gram",
+          bulkUnit: "kg",
+          bulkFactor: 1000
+        }
+      ],
+      logs: [],
+      waRecipients: []
+    };
+
+    let state = loadState();
+    let html5QrCode = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(defaultState);
+        const parsed = JSON.parse(raw);
+        return {
+          ...structuredClone(defaultState),
+          ...parsed,
+          ownerUnlocked: false
+        };
+      } catch (e) {
+        return structuredClone(defaultState);
+      }
+    }
+
+    function saveState(pushCloud = true) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        lang: state.lang,
+        ownerPin: state.ownerPin,
+        staffName: state.staffName,
+        division: state.division,
+        items: state.items,
+        logs: state.logs,
+        waRecipients: state.waRecipients
+      }));
+
+      if (pushCloud && isOnline && dbRef) {
+        dbRef.set({
+          items: state.items,
+          logs: state.logs,
+          waRecipients: state.waRecipients,
+          updatedAt: Date.now()
+        }).catch(() => {});
+      }
+    }
+
+    function initFirebase() {
+      const badge = document.getElementById("syncBadge");
+      if (!firebaseConfig || !firebaseConfig.databaseURL) {
+        isOnline = false;
+        badge.textContent = "📴 Offline";
+        return;
+      }
+      try {
+        firebase.initializeApp(firebaseConfig);
+        dbRef = firebase.database().ref("inventory_pro_shared");
+        isOnline = true;
+        badge.textContent = "☁️ Online";
+
+        dbRef.on("value", (snap) => {
+          const data = snap.val();
+          if (!data) return;
+          if (Array.isArray(data.items)) state.items = data.items;
+          if (Array.isArray(data.logs)) state.logs = data.logs;
+          if (Array.isArray(data.waRecipients)) state.waRecipients = data.waRecipients;
+          saveState(false);
+          renderAll();
+        });
+      } catch (e) {
+        isOnline = false;
+        badge.textContent = "📴 Offline";
+      }
+    }
+
+    const i18n = {
+      id: {
+        langBtn: "🇮🇩 ID",
+        staffSection: "Identitas Petugas & Divisi",
+        lblStaffName: "Nama Petugas",
+        lblDivision: "Divisi Operasional",
+        addItemTitle: "Tambah / Daftarkan Barang",
+        lblBarcode: "Barcode / SKU",
+        lblItemName: "Nama Barang",
+        lblInitStock: "Stok Awal (Satuan Dasar)",
+        lblBaseUnit: "Satuan Dasar",
+        lblBulkUnit: "Kemasan Besar (Opsional)",
+        lblBulkFactor: "Isi per Kemasan Besar",
+        btnSaveItem: "+ Simpan Barang",
+        stockListTitle: "Daftar Stok & Transaksi",
+        waTitle: "Laporan WhatsApp",
+        btnSendWa: "📲 Kirim Laporan ke WhatsApp",
+        logsTitle: "Log Aktivitas Terbaru (Koreksi 3 Menit)"
+      },
+      en: {
+        langBtn: "🇬🇧 EN",
+        staffSection: "Staff Identity & Division",
+        lblStaffName: "Staff Name",
+        lblDivision: "Operational Division",
+        addItemTitle: "Add / Register Item",
+        lblBarcode: "Barcode / SKU",
+        lblItemName: "Item Name",
+        lblInitStock: "Initial Stock (Base Unit)",
+        lblBaseUnit: "Base Unit",
+        lblBulkUnit: "Bulk Package (Optional)",
+        lblBulkFactor: "Qty per Bulk Package",
+        btnSaveItem: "+ Save Item",
+        stockListTitle: "Stock List & Transactions",
+        waTitle: "WhatsApp Report",
+        btnSendWa: "📲 Send Report to WhatsApp",
+        logsTitle: "Recent Activity Logs (3-Min Undo)"
+      }
+    };
+
+    function applyLang() {
+      const t = i18n[state.lang] || i18n.id;
+      document.getElementById("langBtn").textContent = t.langBtn;
+      document.getElementById("t_staffSection").textContent = t.staffSection;
+      document.getElementById("t_lblStaffName").textContent = t.lblStaffName;
+      document.getElementById("t_lblDivision").textContent = t.lblDivision;
+      document.getElementById("t_addItemTitle").textContent = t.addItemTitle;
+      document.getElementById("t_lblBarcode").textContent = t.lblBarcode;
+      document.getElementById("t_lblItemName").textContent = t.lblItemName;
+      document.getElementById("t_lblInitStock").textContent = t.lblInitStock;
+      document.getElementById("t_lblBaseUnit").textContent = t.lblBaseUnit;
+      document.getElementById("t_lblBulkUnit").textContent = t.lblBulkUnit;
+      document.getElementById("t_lblBulkFactor").textContent = t.lblBulkFactor;
+      document.getElementById("t_btnSaveItem").textContent = t.btnSaveItem;
+      document.getElementById("t_stockListTitle").textContent = t.stockListTitle;
+      document.getElementById("t_waTitle").textContent = t.waTitle;
+      document.getElementById("t_btnSendWa").textContent = t.btnSendWa;
+      document.getElementById("t_logsTitle").textContent = t.logsTitle;
+    }
+
+    function toggleLang() {
+      state.lang = state.lang === "id" ? "en" : "id";
+      saveState();
+      applyLang();
+      renderItems();
+      renderLogs();
+    }
+
+    function saveStaffSession() {
+      state.staffName = document.getElementById("staffName").value.trim();
+      state.division = document.getElementById("divisionSelect").value;
+      saveState();
+    }
+
+    function getActorLabel() {
+      const name = state.staffName || (state.lang === "id" ? "Petugas" : "Staff");
+      return ${name} (${state.division});
+    }
+
+    function addOrUpdateItem() {
+      const barcode = document.getElementById("itemBarcode").value.trim();
+      const name = document.getElementById("itemName").value.trim();
+      const initStock = parseFloat(document.getElementById("itemInitStock").value) || 0;
+      const baseUnit = document.getElementById("itemBaseUnit").value.trim() || "pcs";
+      const bulkUnit = document.getElementById("itemBulkUnit").value.trim();
+      const bulkFactor = parseFloat(document.getElementById("itemBulkFactor").value) || 0;
+
+      if (!name) {
+        alert(state.lang === "id" ? "Nama barang wajib diisi." : "Item name is required.");
+        return;
+      }
+
+      const existing = state.items.find(
+        (it) => it.name.toLowerCase() === name.toLowerCase() || (barcode && it.barcode === barcode)
+      );
+
+      if (existing) {
+        existing.barcode = barcode || existing.barcode;
+        existing.name = name;
+        existing.baseUnit = baseUnit;
+        existing.bulkUnit = bulkUnit || "";
+        existing.bulkFactor = bulkUnit && bulkFactor > 0 ? bulkFactor : 0;
+        if (initStock > 0) existing.stock = roundQty(existing.stock + initStock);
+      } else {
+        state.items.unshift({
+          id: "itm_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+          barcode,
+          name,
+          stock: roundQty(initStock),
+          baseUnit,
+          bulkUnit: bulkUnit || "",
+          bulkFactor: bulkUnit && bulkFactor > 0 ? bulkFactor : 0
+        });
+      }
+
+      document.getElementById("itemBarcode").value = "";
+      document.getElementById("itemName").value = "";
+      document.getElementById("itemInitStock").value = "0";
+      document.getElementById("itemBulkUnit").value = "";
+      document.getElementById("itemBulkFactor").value = "";
+
+      saveState();
+      renderItems();
+    }
+
+    function roundQty(n) {
+      return Math.round(n * 1000) / 1000;
+    }
+
+    function formatStockDisplay(item) {
+      let text = ${roundQty(item.stock)} ${item.baseUnit};
+      if (item.bulkUnit && item.bulkFactor > 0) {
+        const bulkEq = roundQty(item.stock / item.bulkFactor);
+        text += ` (${bulkEq} ${item.bulkUnit})`;
+      }
+      return text;
+    }
+
+    function adjustStock(itemId, direction) {
+      const item = state.items.find((x) => x.id === itemId);
+      if (!item) return;
+
+      const qtyInput = parseFloat(document.getElementById(qty_${itemId}).value) || 0;
+      const unitMode = document.getElementById(unit_${itemId}).value;
+      const note = document.getElementById(note_${itemId}).value.trim();
+
+      if (qtyInput <= 0) {
+        alert(state.lang === "id" ? "Masukkan jumlah lebih dari 0." : "Enter a quantity greater than 0.");
+        return;
+      }
+
+      const multiplier = unitMode === "bulk" && item.bulkFactor > 0 ? item.bulkFactor : 1;
+      const deltaBase = roundQty(qtyInput * multiplier);
+
+      if (direction === "out" && item.stock < deltaBase) {
+        alert(state.lang === "id" ? "Stok tidak mencukupi." : "Insufficient stock.");
+        return;
+      }
+
+      item.stock = direction === "in"
+        ? roundQty(item.stock + deltaBase)
+        : roundQty(item.stock - deltaBase);
+
+      const logEntry = {
+        id: "log_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+        itemId: item.id,
+        itemName: item.name,
+        baseUnit: item.baseUnit,
+        type: direction,
+        qtyEntered: qtyInput,
+        unitEntered: unitMode === "bulk" && item.bulkUnit ? item.bulkUnit : item.baseUnit,
+        deltaBase,
+        note,
+        actor: getActorLabel(),
+        timestamp: Date.now(),
+        undone: false
+      };
+
+      state.logs.unshift(logEntry);
+      document.getElementById(qty_${itemId}).value = "";
+      document.getElementById(note_${itemId}).value = "";
+
+      saveState();
+      renderItems();
+      renderLogs();
+    }
+
+    function undoLog(logId) {
+      const log = state.logs.find((l) => l.id === logId);
+      if (!log || log.undone) return;
+
+      if (Date.now() - log.timestamp > UNDO_WINDOW_MS) {
+        alert(state.lang === "id" ? "Batas koreksi 3 menit sudah lewat." : "3-minute correction window expired.");
+        return;
+      }
+
+      const item = state.items.find((x) => x.id === log.itemId);
+      if (!item) return;
+
+      if (log.type === "in") {
+        item.stock = roundQty(Math.max(0, item.stock - log.deltaBase));
+      } else if (log.type === "out") {
+        item.stock = roundQty(item.stock + log.deltaBase);
+      }
+
+      log.undone = true;
+
+      state.logs.unshift({
+        id: "log_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+        itemId: item.id,
+        itemName: item.name,
+        baseUnit: item.baseUnit,
+        type: "undo",
+        qtyEntered: log.deltaBase,
+        unitEntered: item.baseUnit,
+        deltaBase: log.deltaBase,
+        note: Undo ${log.type.toUpperCase()} (${log.qtyEntered} ${log.unitEntered}),
+        actor: getActorLabel(),
+        timestamp: Date.now(),
+        undone: true
+      });
+
+      saveState();
+      renderItems();
+      renderLogs();
+    }
+
+    async function toggleScanner() {
+      const box = document.getElementById("scannerBox");
+      if (!box.classList.contains("hidden")) {
+        await stopScanner();
+        return;
+      }
+      box.classList.remove("hidden");
+
+      if (!html5QrCode) {
+        html5QrCode = new Html5Qrcode("qr-reader");
+      }
+
+      try {
+        await html5QrCode.start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: { width: 220, height: 140 } },
+          async (decodedText) => {
+            document.getElementById("itemBarcode").value = decodedText;
+            document.getElementById("searchInput").value = decodedText;
+            renderItems();
+            await stopScanner();
+          },
+          () => {}
+        );
+      } catch (err) {
+        alert(state.lang === "id"
+          ? "Kamera tidak dapat diakses. Pastikan izin kamera sudah aktif."
+          : "Unable to access camera. Please check camera permission.");
+        await stopScanner();
+      }
+    }
+
+    async function stopScanner() {
+      const box = document.getElementById("scannerBox");
+      if (html5QrCode && html5QrCode.isScanning) {
+        try { await html5QrCode.stop(); } catch (e) {}
+      }
+      box.classList.add("hidden");
+    }
+
+    function buildWaText() {
+      const nowStr = new Date().toLocaleString(state.lang === "id" ? "id-ID" : "en-US");
+      let lines = [
+        *LAPORAN INVENTORI — ${nowStr}*,
+        Petugas: ${getActorLabel()},
+        --------------------------------
+      ];
+
+      state.items.forEach((it, idx) => {
+        const sku = it.barcode ? ` [${it.barcode}]` : "";
+        lines.push(${idx + 1}. *${it.name}*${sku}: *${formatStockDisplay(it)}*);
+      });
+
+      return encodeURIComponent(lines.join("
+"));
+    }
+
+    function sendWhatsAppReport() {
+      const encoded = buildWaText();
+      if (!state.waRecipients.length) {
+        window.open(https://wa.me/?text=${encoded}, "_blank");
+        return;
+      }
+
+      state.waRecipients.forEach((rec, i) => {
+        const cleanPhone = String(rec.phone || "").replace(/\D/g, "");
+        if (!cleanPhone) return;
+        setTimeout(() => {
+          window.open(https://wa.me/${cleanPhone}?text=${encoded}, "_blank");
+        }, i * 450);
+      });
+    }
+
+    function handleOwnerButton() {
+      if (state.ownerUnlocked) {
+        lockOwner();
+      } else {
+        document.getElementById("pinInput").value = "";
+        document.getElementById("pinModal").classList.remove("hidden");
+        setTimeout(() => document.getElementById("pinInput").focus(), 60);
+      }
+    }
+
+    function closePinModal() {
+      document.getElementById("pinModal").classList.add("hidden");
+    }
+
+    function verifyPin() {
+      const pin = document.getElementById("pinInput").value.trim();
+      if (pin === state.ownerPin) {
+        state.ownerUnlocked = true;
+        closePinModal();
+        document.getElementById("ownerPanel").classList.remove("hidden");
+        document.getElementById("ownerBtn").textContent = "🔓 Owner";
+        renderOwnerWaList();
+      } else {
+        alert(state.lang === "id" ? "PIN salah." : "Incorrect PIN.");
+      }
+    }
+
+    function lockOwner() {
+      state.ownerUnlocked = false;
+      document.getElementById("ownerPanel").classList.add("hidden");
+      document.getElementById("ownerBtn").textContent = "🔒 Owner";
+    }
+
+    function addWaRecipient() {
+      const name = document.getElementById("waNameInput").value.trim() || "Penerima";
+      const phone = document.getElementById("waPhoneInput").value.replace(/\D/g, "");
+      if (!phone) {
+        alert(state.lang === "id" ? "Nomor WhatsApp wajib diisi." : "WhatsApp number is required.");
+        return;
+      }
+      state.waRecipients.push({ id: "wa_" + Date.now(), name, phone });
+      document.getElementById("waNameInput").value = "";
+      document.getElementById("waPhoneInput").value = "";
+      saveState();
+      renderWaPreview();
+      renderOwnerWaList();
+    }
+
+    function removeWaRecipient(id) {
+      state.waRecipients = state.waRecipients.filter((r) => r.id !== id);
+      saveState();
+      renderWaPreview();
+      renderOwnerWaList();
+    }
+
+    function changeOwnerPin() {
+      const newPin = document.getElementById("newPinInput").value.trim();
+      if (newPin.length < 4) {
+        alert(state.lang === "id" ? "PIN minimal 4 karakter." : "PIN must be at least 4 characters.");
+        return;
+      }
+      state.ownerPin = newPin;
+      document.getElementById("newPinInput").value = "";
+      saveState();
+      alert(state.lang === "id" ? "PIN Owner berhasil diperbarui." : "Owner PIN updated.");
+    }
+
+    function clearOldLogs() {
+      const ok = confirm(state.lang === "id"
+        ? "Hapus seluruh riwayat log aktivitas saat ini?"
+        : "Delete all current activity logs?");
+      if (!ok) return;
+      state.logs = [];
+      saveState();
+      renderLogs();
+    }
+
+    function exportJSON() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+      downloadBlob(blob, inventory-pro-backup-${Date.now()}.json);
+    }
+
+    function exportCSV() {
+      const header = ["ID", "Barcode", "Name", "Stock", "BaseUnit", "BulkUnit", "BulkFactor"];
+      const rows = state.items.map((it) => [
+        it.id,
+        it.barcode || "",
+        "${String(it.name).replace(/"/g, '""')}",
+        it.stock,
+        it.baseUnit,
+        it.bulkUnit || "",
+        it.bulkFactor || 0
+      ]);
+      const csv = [header.join(","), ...rows.map((r) => r.join(","))].join("
+");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      downloadBlob(blob, inventory-pro-stock-${Date.now()}.csv);
+    }
+
+    function downloadBlob(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function renderItems() {
+      const q = (document.getElementById("searchInput").value || "").toLowerCase().trim();
+      const box = document.getElementById("itemsList");
+
+      const filtered = state.items.filter((it) =>
+        it.name.toLowerCase().includes(q) || (it.barcode || "").toLowerCase().includes(q)
+      );
+
+      if (!filtered.length) {
+        box.innerHTML = <p class="muted">${state.lang === "id" ? "Belum ada barang yang cocok." : "No matching items."}</p>;
+        return;
+      }
+
+      box.innerHTML = filtered.map((it) => {
+        const hasBulk = Boolean(it.bulkUnit && it.bulkFactor > 0);
+        const unitOptions = hasBulk
+          ? <option value="base">${it.baseUnit}</option><option value="bulk">${it.bulkUnit} (x${it.bulkFactor})</option>
+          : <option value="base">${it.baseUnit}</option>;
+
+        return `
+          <div class="item-card">
+            <div class="item-header">
+              <div>
+                <div class="item-title">${escapeHtml(it.name)}</div>
+                <div class="item-meta">
+                  ${it.barcode ? `SKU: ${escapeHtml(it.barcode)} • ` : ""}
+                  ${state.lang === "id" ? "Satuan dasar" : "Base unit"}: ${escapeHtml(it.baseUnit)}
+                  ${hasBulk ? ` • 1 ${escapeHtml(it.bulkUnit)} = ${it.bulkFactor} ${escapeHtml(it.baseUnit)}` : ""}
+                </div>
+              </div>
+              <div class="stock-pill">${escapeHtml(formatStockDisplay(it))}</div>
+            </div>
+
+            <div class="trx-controls">
+              <input id="qty_${it.id}" type="number" min="0.001" step="any" placeholder="Qty" />
+              <select id="unit_${it.id}" style="width:auto;">${unitOptions}</select>
+              <input id="note_${it.id}" type="text" placeholder="${state.lang === "id" ? "Catatan (opsional)" : "Note (optional)"}" />
+              <button class="btn-success btn-sm" onclick="adjustStock('${it.id}', 'in')">+ ${state.lang === "id" ? "Masuk" : "In"}</button>
+              <button class="btn-danger btn-sm" onclick="adjustStock('${it.id}', 'out')">- ${state.lang === "id" ? "Keluar" : "Out"}</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderLogs() {
+      const box = document.getElementById("logsList");
+      if (!state.logs.length) {
+        box.innerHTML = <p class="muted">${state.lang === "id" ? "Belum ada aktivitas tercatat." : "No activity logs yet."}</p>;
+        return;
+      }
+
+      const now = Date.now();
+      box.innerHTML = state.logs.slice(0, 30).map((lg) => {
+        const canUndo = !lg.undone && (lg.type === "in" || lg.type === "out") && (now - lg.timestamp <= UNDO_WINDOW_MS);
+        const timeStr = new Date(lg.timestamp).toLocaleTimeString(state.lang === "id" ? "id-ID" : "en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+        const labelType = lg.type === "in"
+          ? (state.lang === "id" ? "MASUK" : "IN")
+          : lg.type === "out"
+            ? (state.lang === "id" ? "KELUAR" : "OUT")
+            : "UNDO";
+
+        return `
+          <div class="log-item ${lg.type}">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+              <div>
+                <strong>[${labelType}]</strong> ${escapeHtml(lg.itemName)} —
+                <b>${lg.qtyEntered} ${escapeHtml(lg.unitEntered)}</b>
+                ${lg.undone && lg.type !== "undo" ? <span class="muted">(${state.lang === "id" ? "dibatalkan" : "undone"})</span> : ""}
+              </div>
+              ${canUndo ? <button class="btn-warning btn-sm" onclick="undoLog('${lg.id}')">↩️ ${state.lang === "id" ? "Batalkan" : "Undo"}</button> : ""}
+            </div>
+            <div class="muted" style="margin-top:3px;">
+              ${escapeHtml(lg.actor)} • ${timeStr}
+              ${lg.note ? ` • "${escapeHtml(lg.note)}"` : ""}
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderWaPreview() {
+      const box = document.getElementById("waRecipientsPreview");
+      if (!state.waRecipients.length) {
+        box.innerHTML = `<span class="muted">${state.lang === "id"
+          ? "Belum ada nomor tujuan tersimpan (akan membuka pilihan kontak WhatsApp)."
+          : "No saved recipients (will open WhatsApp contact picker)."}</span>`;
+        return;
+      }
+      box.innerHTML = state.waRecipients.map((r) =>
+        <span class="wa-tag">📱 ${escapeHtml(r.name)} (${escapeHtml(r.phone)})</span>
+      ).join("");
+    }
+
+    function renderOwnerWaList() {
+      const box = document.getElementById("ownerWaList");
+      if (!state.waRecipients.length) {
+        box.innerHTML = <p class="muted">${state.lang === "id" ? "Belum ada penerima WA." : "No WhatsApp recipients."}</p>;
+        return;
+      }
+      box.innerHTML = state.waRecipients.map((r) => `
+        <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 0; border-bottom:1px solid var(--border);">
+          <span><strong>${escapeHtml(r.name)}</strong> — ${escapeHtml(r.phone)}</span>
+          <button class="btn-danger btn-sm" onclick="removeWaRecipient('${r.id}')">Hapus</button>
+        </div>
+      `).join("");
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function renderAll() {
+      document.getElementById("staffName").value = state.staffName || "";
+      document.getElementById("divisionSelect").value = state.division || "Kasir";
+      applyLang();
+      renderItems();
+      renderLogs();
+      renderWaPreview();
+      if (state.ownerUnlocked) renderOwnerWaList();
+    }
+
+    setInterval(renderLogs, 15000);
+
+    initFirebase();
+    renderAll();
+  </script>
+</body>
+</html>
