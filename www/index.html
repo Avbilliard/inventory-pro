@@ -535,7 +535,7 @@
 
     function getActorLabel() {
       const name = state.staffName || (state.lang === "id" ? "Petugas" : "Staff");
-      return ${name} (${state.division});
+      return `${name} (${state.division || ""}`;
     }
 
     function addOrUpdateItem() {
@@ -589,7 +589,7 @@
     }
 
     function formatStockDisplay(item) {
-      let text = ${roundQty(item.stock)} ${item.baseUnit};
+      let text = `${roundQty(item.stock)} ${item.baseUnit}`;
       if (item.bulkUnit && item.bulkFactor > 0) {
         const bulkEq = roundQty(item.stock / item.bulkFactor);
         text += ` (${bulkEq} ${item.bulkUnit})`;
@@ -601,9 +601,9 @@
       const item = state.items.find((x) => x.id === itemId);
       if (!item) return;
 
-      const qtyInput = parseFloat(document.getElementById(qty_${itemId}).value) || 0;
-      const unitMode = document.getElementById(unit_${itemId}).value;
-      const note = document.getElementById(note_${itemId}).value.trim();
+      const qtyInput = parseFloat(document.getElementById(`qty_${itemId}`).value) || 0;
+      const unitMode = document.getElementById(`unit_${itemId}`).value;
+      const note = document.getElementById(`note_${itemId}`).value.trim();
 
       if (qtyInput <= 0) {
         alert(state.lang === "id" ? "Masukkan jumlah lebih dari 0." : "Enter a quantity greater than 0.");
@@ -638,8 +638,8 @@
       };
 
       state.logs.unshift(logEntry);
-      document.getElementById(qty_${itemId}).value = "";
-      document.getElementById(note_${itemId}).value = "";
+      document.getElementById(`qty_${itemId}`).value = "";
+      document.getElementById(`note_${itemId}`).value = "";
 
       saveState();
       renderItems();
@@ -675,7 +675,7 @@
         qtyEntered: log.deltaBase,
         unitEntered: item.baseUnit,
         deltaBase: log.deltaBase,
-        note: Undo ${log.type.toUpperCase()} (${log.qtyEntered} ${log.unitEntered}),
+        note: `Undo ${log.type.toUpperCase()} (${log.qtyEntered} ${log.unitEntered})`,
         actor: getActorLabel(),
         timestamp: Date.now(),
         undone: true
@@ -729,24 +729,24 @@
     function buildWaText() {
       const nowStr = new Date().toLocaleString(state.lang === "id" ? "id-ID" : "en-US");
       let lines = [
-        *LAPORAN INVENTORI — ${nowStr}*,
-        Petugas: ${getActorLabel()},
-        --------------------------------
+        `*LAPORAN INVENTORI — ${nowStr}`,
+        `Petugas: ${getActorLabel()}`,
+        "--------------------------------"
       ];
 
       state.items.forEach((it, idx) => {
         const sku = it.barcode ? ` [${it.barcode}]` : "";
-        lines.push(${idx + 1}. *${it.name}*${sku}: *${formatStockDisplay(it)}*);
+        lines.push(`${idx + 1}. *${it.name}*${sku}: *${formatStockDisplay(it)}*`);
       });
 
-      return encodeURIComponent(lines.join("
-"));
+      return encodeURIComponent(lines.join("\n"));
+
     }
 
     function sendWhatsAppReport() {
       const encoded = buildWaText();
       if (!state.waRecipients.length) {
-        window.open(https://wa.me/?text=${encoded}, "_blank");
+        window.open(`https://wa.me/?text=${encoded}`, "_blank");
         return;
       }
 
@@ -754,7 +754,7 @@
         const cleanPhone = String(rec.phone || "").replace(/\D/g, "");
         if (!cleanPhone) return;
         setTimeout(() => {
-          window.open(https://wa.me/${cleanPhone}?text=${encoded}, "_blank");
+          window.open(`https://wa.me/${cleanPhone}?text=${encoded}`, "_blank");
         }, i * 450);
       });
     }
@@ -838,7 +838,7 @@
 
     function exportJSON() {
       const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
-      downloadBlob(blob, inventory-pro-backup-${Date.now()}.json);
+      downloadBlob(blob, `inventory-pro-backup-${Date.now()}.json`);
     }
 
     function exportCSV() {
@@ -846,16 +846,16 @@
       const rows = state.items.map((it) => [
         it.id,
         it.barcode || "",
-        "${String(it.name).replace(/"/g, '""')}",
+        `"${String(it.name).replace(/"/g, '""')}"`,
         it.stock,
         it.baseUnit,
         it.bulkUnit || "",
         it.bulkFactor || 0
       ]);
-      const csv = [header.join(","), ...rows.map((r) => r.join(","))].join("
-");
+      const csv = [header.join(","), ...rows.map((r) => r.join(","))].join(`\n`);
+
       const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-      downloadBlob(blob, inventory-pro-stock-${Date.now()}.csv);
+      downloadBlob(blob, `inventory-pro-stock-${Date.now()}.csv`);
     }
 
     function downloadBlob(blob, filename) {
@@ -876,15 +876,15 @@
       );
 
       if (!filtered.length) {
-        box.innerHTML = <p class="muted">${state.lang === "id" ? "Belum ada barang yang cocok." : "No matching items."}</p>;
+        box.innerHTML = `<p class="muted">${state.lang === "id" ? "Belum ada barang yang cocok." : "No matching items."}</p>`;
         return;
       }
 
       box.innerHTML = filtered.map((it) => {
         const hasBulk = Boolean(it.bulkUnit && it.bulkFactor > 0);
         const unitOptions = hasBulk
-          ? <option value="base">${it.baseUnit}</option><option value="bulk">${it.bulkUnit} (x${it.bulkFactor})</option>
-          : <option value="base">${it.baseUnit}</option>;
+          ? `<option value="bulk">${it.bulkUnit} (x${it.bulkFactor})</option><option value="base">${it.baseUnit}</option>` 
+          : `<option value="base">${it.baseUnit}</option>`;
 
         return `
           <div class="item-card">
@@ -915,7 +915,7 @@
     function renderLogs() {
       const box = document.getElementById("logsList");
       if (!state.logs.length) {
-        box.innerHTML = <p class="muted">${state.lang === "id" ? "Belum ada aktivitas tercatat." : "No activity logs yet."}</p>;
+        box.innerHTML = `<p class="muted">${state.lang === "id" ? "Belum ada aktivitas tercatat." : "No activity logs yet."}</p>`;
         return;
       }
 
@@ -933,15 +933,15 @@
           <div class="log-item ${lg.type}">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
               <div>
-                <strong>[${labelType}]</strong> ${escapeHtml(lg.itemName)} —
+                <strong>[${labelType}]</strong> ${escapeHtml(lg.itemName)} 
                 <b>${lg.qtyEntered} ${escapeHtml(lg.unitEntered)}</b>
-                ${lg.undone && lg.type !== "undo" ? <span class="muted">(${state.lang === "id" ? "dibatalkan" : "undone"})</span> : ""}
-              </div>
-              ${canUndo ? <button class="btn-warning btn-sm" onclick="undoLog('${lg.id}')">↩️ ${state.lang === "id" ? "Batalkan" : "Undo"}</button> : ""}
+                ${lg.undone && lg.type !== "undo" ? `<span class="muted">(${state.lang === "id" ? "dibatalkan" : "undone"})</span>` : ""}
+              
+              ${canUndo ? `<button class="btn-warning btn-sm" onclick="undoLog('${lg.id}')">↩️ ${state.lang === "id" ? "Batalkan" : "Undo"}</button>` : ""}
             </div>
             <div class="muted" style="margin-top:3px;">
               ${escapeHtml(lg.actor)} • ${timeStr}
-              ${lg.note ? ` • "${escapeHtml(lg.note)}"` : ""}
+              ${lg.note ? ` • ${escapeHtml(lg.note)}` : ""}
             </div>
           </div>
         `;
@@ -957,14 +957,14 @@
         return;
       }
       box.innerHTML = state.waRecipients.map((r) =>
-        <span class="wa-tag">📱 ${escapeHtml(r.name)} (${escapeHtml(r.phone)})</span>
+        `<span class="wa-tag">📱 ${escapeHtml(r.name)} (${escapeHtml(r.phone)})</span>`
       ).join("");
     }
 
     function renderOwnerWaList() {
       const box = document.getElementById("ownerWaList");
       if (!state.waRecipients.length) {
-        box.innerHTML = <p class="muted">${state.lang === "id" ? "Belum ada penerima WA." : "No WhatsApp recipients."}</p>;
+        box.innerHTML = `<p class="muted">${state.lang === "id" ? "Belum ada penerima WA." : "No WhatsApp recipients."}</p>`;
         return;
       }
       box.innerHTML = state.waRecipients.map((r) => `
